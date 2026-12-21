@@ -1,5 +1,5 @@
 -- 10. Transactions
--- The scenarios are run step by step. Every block between the lines is selected and run separately.
+-- The scenarios are run step by step: select every step and run it separately.
 SET search_path = uni, public;
 
 -- Scenario 1. Several related operations and COMMIT
