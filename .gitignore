@@ -1,0 +1,17 @@
+# passwords and the connection of the website, they are made at the first start
+website/logins.csv
+website/config.json
+
+# libraries, start_website.cmd installs them
+node_modules/
+
+# the same data is in backup/database_backup.sql
+backup/*.backup
+
+# temporary files of Office
+~$*
+
+# reports, slides and pictures stay only on the computer
+documentation/
+presentation/
+screenshots/
