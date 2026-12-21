@@ -2,8 +2,7 @@
 
 Database project. Aiperi Shabdanalieva, COMSE-25.
 
-DBMS: PostgreSQL 18 (tested on 18.6). Tool: pgAdmin 4.
-Help used: Claude (Anthropic), for the scripts and the text.
+DBMS: PostgreSQL 18 
 
 ## What is in the folder
 
