@@ -1,6 +1,4 @@
 -- 02. Tables, keys and constraints
--- Run in the database "university". The script can be run again:
--- it removes only the schemas of this project and creates them anew.
 
 DROP SCHEMA IF EXISTS uni CASCADE;
 CREATE SCHEMA uni;
@@ -13,7 +11,7 @@ CREATE TABLE faculties (
     dean_name   text NOT NULL
 );
 
--- 2. Departments (1:M from faculties)
+-- 2. Departments
 CREATE TABLE departments (
     department_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     faculty_id    integer NOT NULL REFERENCES faculties ON DELETE RESTRICT,
@@ -21,7 +19,7 @@ CREATE TABLE departments (
     phone         text
 );
 
--- 3. Instructors. supervisor_id is a link to the same table (hierarchy)
+-- 3. Instructors
 CREATE TABLE instructors (
     instructor_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     department_id integer NOT NULL REFERENCES departments ON DELETE RESTRICT,
@@ -45,7 +43,7 @@ CREATE TABLE programs (
     UNIQUE (name, degree)
 );
 
--- 5. Student groups. The group stays if the curator leaves (SET NULL)
+-- 5. Student groups
 CREATE TABLE student_groups (
     group_id    integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     program_id  integer NOT NULL REFERENCES programs ON DELETE RESTRICT,
@@ -66,7 +64,7 @@ CREATE TABLE students (
     admitted_on date NOT NULL
 );
 
--- 7. Personal data, 1:1 with students (the primary key is also the foreign key)
+-- 7. Personal data, 1:1 with students
 CREATE TABLE student_profiles (
     student_id bigint PRIMARY KEY REFERENCES students ON DELETE CASCADE,
     birth_date date NOT NULL,
@@ -84,7 +82,7 @@ CREATE TABLE courses (
     credits       integer NOT NULL CHECK (credits BETWEEN 1 AND 10)
 );
 
--- 9. Prerequisites, M:N between courses and courses
+-- 9. Prerequisites, M:N
 CREATE TABLE prerequisites (
     course_id          integer REFERENCES courses ON DELETE CASCADE,
     required_course_id integer REFERENCES courses ON DELETE RESTRICT,
@@ -92,7 +90,7 @@ CREATE TABLE prerequisites (
     CHECK (course_id <> required_course_id)
 );
 
--- 10. Curriculum, M:N between programs and courses
+-- 10. Curriculum, M:N
 CREATE TABLE program_courses (
     program_id  integer REFERENCES programs ON DELETE CASCADE,
     course_id   integer REFERENCES courses ON DELETE RESTRICT,
@@ -120,7 +118,7 @@ CREATE TABLE rooms (
     UNIQUE (building, room_no)
 );
 
--- 13. Sections: a course given in one term by one instructor
+-- 13. Sections
 CREATE TABLE sections (
     section_id    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     course_id     integer NOT NULL REFERENCES courses ON DELETE RESTRICT,
@@ -132,7 +130,7 @@ CREATE TABLE sections (
     UNIQUE (course_id, term_id, section_no)
 );
 
--- 14. Schedule of the sections
+-- 14. Schedule
 CREATE TABLE schedule (
     schedule_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     section_id  bigint NOT NULL REFERENCES sections ON DELETE CASCADE,
@@ -142,7 +140,7 @@ CREATE TABLE schedule (
     UNIQUE (section_id, weekday, pair_no)
 );
 
--- 15. Enrollments, M:N between students and sections. The main operational table
+-- 15. Enrollments, M:N
 CREATE TABLE enrollments (
     student_id  bigint REFERENCES students ON DELETE RESTRICT,
     section_id  bigint REFERENCES sections ON DELETE RESTRICT,
@@ -151,7 +149,7 @@ CREATE TABLE enrollments (
     PRIMARY KEY (student_id, section_id)
 );
 
--- 16. Attendance. It has no meaning without the enrollment (CASCADE)
+-- 16. Attendance
 CREATE TABLE attendance (
     student_id bigint,
     section_id bigint,
@@ -161,7 +159,7 @@ CREATE TABLE attendance (
     FOREIGN KEY (student_id, section_id) REFERENCES enrollments ON DELETE CASCADE
 );
 
--- 17. Tuition account of a student for a term
+-- 17. Tuition accounts
 CREATE TABLE tuition_accounts (
     student_id bigint REFERENCES students ON DELETE RESTRICT,
     term_id    integer REFERENCES terms ON DELETE RESTRICT,
@@ -192,7 +190,7 @@ CREATE TABLE department_summary (
     PRIMARY KEY (department_id, term_id)
 );
 
--- 20. Audit log. It has no foreign keys: the record must stay after the row is deleted
+-- 20. Audit log
 CREATE TABLE audit_log (
     operation_id   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     table_name     text NOT NULL,
@@ -203,13 +201,10 @@ CREATE TABLE audit_log (
     changed_at     timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 
--- ---------------------------------------------------------------
 -- ALTER TABLE operations
--- ---------------------------------------------------------------
 -- 1. add a column
 ALTER TABLE courses ADD COLUMN description text;
--- 2. add a foreign key. Departments and instructors refer to each other,
---    so this key can be created only after both tables exist
+-- 2. add a foreign key
 ALTER TABLE departments ADD COLUMN head_id integer;
 ALTER TABLE departments ADD CONSTRAINT departments_head_fk
     FOREIGN KEY (head_id) REFERENCES instructors ON DELETE SET NULL;
@@ -222,10 +217,9 @@ ALTER TABLE payments ALTER COLUMN pay_method SET DEFAULT 'card';
 ALTER TABLE rooms RENAME COLUMN seats TO seat_count;
 -- 6. change a data type
 ALTER TABLE departments ALTER COLUMN phone TYPE varchar(20);
--- 7. add a UNIQUE constraint: one person can be the head of only one department
+-- 7. add a UNIQUE constraint
 ALTER TABLE departments ADD CONSTRAINT departments_head_unique UNIQUE (head_id);
 
--- The schema is found without a prefix in every new connection
 ALTER DATABASE university SET search_path = uni, public;
 
 SELECT table_name,

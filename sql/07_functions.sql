@@ -1,8 +1,7 @@
 -- 07. Functions
 SET search_path = uni, public;
 
--- Function 1. Average grade of a student weighted by credits.
--- p_term = NULL means all terms. Every attempt is counted, courses without a grade are not.
+-- Function 1. Average grade of a student weighted by credits
 CREATE OR REPLACE FUNCTION fn_student_average(p_student bigint, p_term integer DEFAULT NULL)
 RETURNS numeric LANGUAGE plpgsql STABLE AS $$
 DECLARE
@@ -21,7 +20,7 @@ BEGIN
     JOIN courses c ON c.course_id = s.course_id
     WHERE e.student_id = p_student AND e.grade IS NOT NULL
       AND (p_term IS NULL OR s.term_id = p_term);
-    RETURN v_result;   -- NULL if there are no grades
+    RETURN v_result;
 END $$;
 
 -- Function 2. Statistics for a period
@@ -45,8 +44,7 @@ BEGIN
             FROM attendance WHERE class_date BETWEEN p_from AND p_to);
 END $$;
 
--- Function 3. Business rules of enrollment.
--- Returns the reason why the student cannot enroll, or NULL if everything is correct.
+-- Function 3. Business rules of enrollment
 CREATE OR REPLACE FUNCTION fn_enrollment_problem(p_student bigint, p_section bigint)
 RETURNS text LANGUAGE plpgsql AS $$
 DECLARE

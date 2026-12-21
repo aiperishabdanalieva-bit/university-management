@@ -1,5 +1,4 @@
 -- Accounts and rights of the portal. The site runs this file at the first start.
--- The tables of the project (schema uni) are not changed.
 DO $$
 DECLARE r text;
 BEGIN
@@ -10,8 +9,6 @@ BEGIN
     END LOOP;
 END $$;
 
--- The site connects as uni_portal. By itself it sees only the accounts,
--- for every request it takes the role of the person who is logged in.
 ALTER ROLE uni_portal LOGIN NOINHERIT;
 GRANT CONNECT ON DATABASE university TO uni_portal;
 GRANT uni_student, uni_instructor, uni_manager TO uni_portal;
@@ -20,7 +17,7 @@ CREATE SCHEMA IF NOT EXISTS portal;
 CREATE TABLE IF NOT EXISTS portal.accounts (
     account_id    integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     username      text NOT NULL UNIQUE,
-    password_hash text NOT NULL,                       -- salt and scrypt hash, not the password
+    password_hash text NOT NULL,
     role          text NOT NULL CHECK (role IN ('student', 'instructor', 'administrator')),
     student_id    bigint UNIQUE,
     instructor_id integer UNIQUE,
@@ -28,7 +25,6 @@ CREATE TABLE IF NOT EXISTS portal.accounts (
     CHECK ((role = 'instructor') = (instructor_id IS NOT NULL))
 );
 
--- the keys are created again, because they disappear if the schema uni is created again
 DELETE FROM portal.accounts a
 WHERE (a.student_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM uni.students s WHERE s.student_id = a.student_id))
    OR (a.instructor_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM uni.instructors i WHERE i.instructor_id = a.instructor_id));

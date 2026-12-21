@@ -9,7 +9,6 @@ BEGIN
     VALUES (TG_TABLE_NAME, TG_OP,
             CASE WHEN TG_OP <> 'INSERT' THEN to_jsonb(OLD) END,
             CASE WHEN TG_OP <> 'DELETE' THEN to_jsonb(NEW) END,
-            -- the role chosen with SET ROLE, or the user of the connection
             COALESCE(NULLIF(current_setting('role'), 'none'), session_user));
     RETURN NULL;
 END $$;
@@ -27,19 +26,18 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = uni, pg_temp AS $$
 DECLARE
     v_problem text;
 BEGIN
-    -- with REPEATABLE READ the number of taken seats could be out of date
     IF current_setting('transaction_isolation') = 'repeatable read' THEN
         RAISE EXCEPTION 'Use READ COMMITTED or SERIALIZABLE for enrollment';
     END IF;
     PERFORM 1 FROM sections WHERE section_id = NEW.section_id FOR UPDATE;
     IF NOT FOUND OR NOT EXISTS (SELECT 1 FROM students WHERE student_id = NEW.student_id) THEN
-        RETURN NEW;    -- the foreign key will reject this row
+        RETURN NEW;
     END IF;
     v_problem := fn_enrollment_problem(NEW.student_id, NEW.section_id);
     IF v_problem IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM enrollments WHERE student_id = NEW.student_id AND section_id = NEW.section_id) THEN
         RAISE EXCEPTION '%', v_problem;
-    END IF;            -- a duplicate is rejected by the primary key
+    END IF;
     RETURN NEW;
 END $$;
 CREATE OR REPLACE TRIGGER trg_enrollment_check BEFORE INSERT ON enrollments
@@ -88,8 +86,7 @@ END $$;
 CREATE OR REPLACE TRIGGER trg_payment_total AFTER INSERT OR UPDATE OR DELETE ON payments
     FOR EACH ROW EXECUTE FUNCTION tf_payment_total();
 
--- Trigger 4. A grade cannot be changed after the section is closed (BEFORE UPDATE)
---            and an enrollment with a grade cannot be deleted (BEFORE DELETE)
+-- Trigger 4. Grades of closed sections cannot be changed, enrollments with a grade cannot be deleted
 CREATE OR REPLACE FUNCTION tf_grade_protect() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
@@ -145,9 +142,7 @@ WHERE trigger_schema = 'uni'
 GROUP BY 1, 2, 3
 ORDER BY 1, 2;
 
--- ------------------------------------------------------------------
--- Demonstration. The commands that give an error are run one by one
--- ------------------------------------------------------------------
+-- Demonstration
 -- Demo 1. BEFORE INSERT and AFTER INSERT: a correct enrollment with the first payment
 CALL sp_enroll_student(213, 166, 3000);
 
@@ -164,8 +159,6 @@ RETURNING *;
 SELECT operation_type, old_values ->> 'grade' AS old_grade, new_values ->> 'grade' AS new_grade, changed_by
 FROM audit_log ORDER BY operation_id DESC LIMIT 1;
 
--- The next commands must give errors, so each of them is caught here and its text is shown.
--- To see the error itself, run the command inside EXECUTE separately.
 CREATE TEMP TABLE IF NOT EXISTS demo_errors (demo integer, command text, message text);
 TRUNCATE demo_errors;
 DO $$

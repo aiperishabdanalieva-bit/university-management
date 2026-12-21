@@ -1,6 +1,4 @@
 -- 12. Roles and access rights
--- The roles belong to the whole server, so their names start with "uni_".
--- They have no password and cannot connect: they are tested with SET ROLE.
 SET search_path = uni, public;
 
 DO $$
@@ -34,16 +32,14 @@ BEGIN
     END LOOP;
 END $$;
 
--- Manager: reads, inserts and updates everything except the audit log,
---          deletes only the schedule, the attendance and enrollments without a grade (trigger 4)
+-- Manager
 GRANT SELECT ON ALL TABLES IN SCHEMA uni TO uni_manager;
 GRANT INSERT, UPDATE ON ALL TABLES IN SCHEMA uni TO uni_manager;
 REVOKE INSERT, UPDATE ON audit_log FROM uni_manager;
 GRANT DELETE ON schedule, attendance, enrollments TO uni_manager;
 GRANT EXECUTE ON ALL ROUTINES IN SCHEMA uni TO uni_manager;
 
--- Operator: adds students, payments and attendance, updates only several columns.
---           Enrollment is possible only with the procedure
+-- Operator
 GRANT SELECT ON ALL TABLES IN SCHEMA uni TO uni_operator;
 REVOKE SELECT ON audit_log, instructors FROM uni_operator;
 GRANT SELECT (instructor_id, department_id, full_name, email, position) ON instructors TO uni_operator;
@@ -59,9 +55,7 @@ GRANT SELECT ON faculties, departments, programs, courses, prerequisites, progra
                 sections, schedule, v_section_info, v_department_statistics, v_term_activity, v_student_directory
       TO uni_viewer;
 
--- ------------------------------------------------------------------
--- Check: every operation is really executed by every role and then cancelled
--- ------------------------------------------------------------------
+-- Check: every operation of every role
 CREATE TEMP TABLE IF NOT EXISTS access_check (no integer, operation text, role_name text, result text);
 TRUNCATE access_check;
 DO $$
@@ -86,7 +80,7 @@ BEGIN
             BEGIN
                 EXECUTE format('SET LOCAL ROLE %I', r);
                 EXECUTE q.command;
-                RAISE EXCEPTION 'cancel' USING ERRCODE = 'TST00';   -- the change is not kept
+                RAISE EXCEPTION 'cancel' USING ERRCODE = 'TST00';
             EXCEPTION
                 WHEN SQLSTATE 'TST00' THEN v_result := '+';
                 WHEN insufficient_privilege THEN v_result := '-';
@@ -104,7 +98,3 @@ SELECT operation,
        MAX(result) FILTER (WHERE role_name = 'uni_viewer') AS viewer
 FROM access_check GROUP BY no, operation ORDER BY no;
 
--- An example of a forbidden operation. Run these three lines together, then RESET ROLE
--- SET ROLE uni_viewer;
--- SELECT * FROM uni.student_profiles;
--- RESET ROLE;

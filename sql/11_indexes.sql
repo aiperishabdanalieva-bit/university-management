@@ -1,5 +1,4 @@
 -- 11. Indexes and performance
--- The test table is a large copy of enrollments in a separate schema: 300,000 records.
 DROP SCHEMA IF EXISTS perf CASCADE;
 CREATE SCHEMA perf;
 SET search_path = perf, uni, public;
@@ -15,7 +14,6 @@ CREATE TABLE enrollments_test (
     status      text NOT NULL
 );
 
--- 50,000 students, 6 sections for each of them
 INSERT INTO enrollments_test (student_id, section_id, ticket_code, email, enrolled_at, grade, status)
 SELECT st, 1 + (st * 7 + k * 31) % 185, md5(st || '-' || k),
        'Student' || st || '@Example.edu',
@@ -25,12 +23,10 @@ SELECT st, 1 + (st * 7 + k * 31) % 185, md5(st || '-' || k),
 FROM generate_series(1, 50000) AS st
 CROSS JOIN generate_series(1, 6) AS k
 CROSS JOIN LATERAL (SELECT abs(hashtext(st || 'w' || k)) % 100 < 2 AS w) n
-ORDER BY hashtext(st || 'order' || k);   -- the rows are mixed, as in real work
+ORDER BY hashtext(st || 'order' || k);
 VACUUM ANALYZE enrollments_test;
 
--- ------------------------------------------------------------------
 -- Test queries
--- ------------------------------------------------------------------
 CREATE TABLE test_queries (no integer PRIMARY KEY, title text NOT NULL, query_text text NOT NULL);
 INSERT INTO test_queries VALUES
 (1, 'Enrollments of one week by department (B-tree)',
@@ -58,7 +54,6 @@ INSERT INTO test_queries VALUES
 (7, 'Average of most of the grades (index does not help)',
  'SELECT status, COUNT(*), ROUND(AVG(grade), 2) FROM perf.enrollments_test WHERE grade >= 40 GROUP BY status');
 
--- Every query is executed 7 times with EXPLAIN ANALYZE, the median time is saved
 CREATE TABLE measurements (
     stage text, no integer REFERENCES test_queries, median_ms numeric(10,3), scan text,
     PRIMARY KEY (stage, no)
@@ -73,7 +68,6 @@ BEGIN
             EXECUTE 'EXPLAIN (ANALYZE, FORMAT JSON) ' || q.query_text INTO v_plan;
             v_times := v_times || (v_plan -> 0 ->> 'Execution Time')::numeric;
         END LOOP;
-        -- how the test table was read
         SELECT string_agg(DISTINCT x ->> 'Node Type', ', ') INTO v_scan
         FROM jsonb_path_query(v_plan::jsonb, 'strict $.**') AS x
         WHERE jsonb_typeof(x) = 'object' AND x ->> 'Relation Name' = 'enrollments_test';
@@ -83,12 +77,10 @@ BEGIN
     END LOOP;
 END $$;
 
-SET max_parallel_workers_per_gather = 0;   -- one process, the results are easier to compare
+SET max_parallel_workers_per_gather = 0;
 CALL measure('before');
 
--- ------------------------------------------------------------------
 -- Six indexes
--- ------------------------------------------------------------------
 CREATE INDEX idx_test_date ON enrollments_test (enrolled_at);                               -- 1. B-tree
 CREATE INDEX idx_test_ticket ON enrollments_test USING hash (ticket_code);                  -- 2. Hash
 CREATE INDEX idx_test_section_grade ON enrollments_test (section_id, grade DESC);           -- 3. composite
@@ -112,16 +104,12 @@ SELECT indexrelname AS index_name, pg_size_pretty(pg_relation_size(indexrelid)) 
 FROM pg_stat_user_indexes WHERE schemaname = 'perf' AND relname = 'enrollments_test'
 ORDER BY pg_relation_size(indexrelid) DESC;
 
--- ------------------------------------------------------------------
--- Indexes of the working tables. PostgreSQL does not create them for foreign keys
--- ------------------------------------------------------------------
+-- Indexes of the working tables
 CREATE INDEX IF NOT EXISTS idx_enrollments_section ON uni.enrollments (section_id);
 CREATE INDEX IF NOT EXISTS idx_sections_term_course ON uni.sections (term_id, course_id);
 CREATE INDEX IF NOT EXISTS idx_payments_account ON uni.payments (student_id, term_id);
 
--- ------------------------------------------------------------------
 -- Execution plans
--- ------------------------------------------------------------------
 -- Plan 1. Bitmap Heap Scan and Hash Join: one week of 2026
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT s.instructor_id, COUNT(*), ROUND(AVG(e.grade), 2)

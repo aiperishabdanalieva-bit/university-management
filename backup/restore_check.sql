@@ -1,5 +1,4 @@
 -- The same query is run in "university" and in "university_test".
--- If the results are equal, the data and the structure were restored.
 SELECT 'enrollments' AS object, COUNT(*)::text AS value FROM uni.enrollments
 UNION ALL SELECT 'attendance', COUNT(*)::text FROM uni.attendance
 UNION ALL SELECT 'payments', COUNT(*)::text FROM uni.payments

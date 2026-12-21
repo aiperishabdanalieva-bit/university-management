@@ -1,9 +1,7 @@
 -- 08. Procedures
 SET search_path = uni, public;
 
--- Procedure 1. Enroll a student and take the first payment.
--- Tables: students, sections, enrollments, tuition_accounts, payments.
--- The tuition account is changed by the triggers from 09_triggers.sql.
+-- Procedure 1. Enroll a student and take the first payment
 CREATE OR REPLACE PROCEDURE sp_enroll_student(p_student bigint, p_section bigint,
                                               p_first_payment numeric DEFAULT 0,
                                               INOUT p_message text DEFAULT NULL)
@@ -19,7 +17,6 @@ BEGIN
         RAISE EXCEPTION 'The payment cannot be negative';
     END IF;
 
-    -- the row is locked, so two people cannot take the last seat together
     SELECT term_id INTO v_term FROM sections WHERE section_id = p_section FOR UPDATE;
     v_problem := fn_enrollment_problem(p_student, p_section);
     IF v_problem IS NOT NULL THEN
@@ -70,4 +67,3 @@ FROM department_summary ds JOIN departments d ON d.department_id = ds.department
 WHERE ds.term_id = 5
 ORDER BY d.name;
 
--- Procedure 1 is called in 09_triggers.sql, because it needs the triggers

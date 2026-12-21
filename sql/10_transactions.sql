@@ -2,10 +2,7 @@
 -- The scenarios are run step by step. Every block between the lines is selected and run separately.
 SET search_path = uni, public;
 
--- ------------------------------------------------------------------
 -- Scenario 1. Several related operations and COMMIT
--- A new student is admitted: the student, the profile and two enrollments appear together
--- ------------------------------------------------------------------
 BEGIN;
 INSERT INTO students (group_id, full_name, email, admitted_on)
 VALUES (21, 'Ermek Asanov', 'ermek.asanov@student.example.edu', '2026-08-25');
@@ -24,10 +21,7 @@ JOIN student_profiles sp ON sp.student_id = st.student_id
 JOIN tuition_accounts a ON a.student_id = st.student_id
 WHERE st.email = 'ermek.asanov@student.example.edu';
 
--- ------------------------------------------------------------------
 -- Scenario 2. An error and ROLLBACK
--- Two payments are entered together, but the second amount is wrong
--- ------------------------------------------------------------------
 -- step 1: the balance before
 SELECT * FROM tuition_accounts WHERE student_id = 1 AND term_id = 5;
 -- step 2: the first INSERT is correct, the second one breaks the CHECK constraint
@@ -39,23 +33,19 @@ ROLLBACK;
 -- step 4: the balance did not change
 SELECT * FROM tuition_accounts WHERE student_id = 1 AND term_id = 5;
 
--- ------------------------------------------------------------------
 -- Scenario 3. SAVEPOINT and ROLLBACK TO SAVEPOINT
--- ------------------------------------------------------------------
 BEGIN;
 INSERT INTO rooms (building, room_no, seat_count) VALUES ('New', '101', 50);
 SAVEPOINT after_first;
-INSERT INTO rooms (building, room_no, seat_count) VALUES ('New', '102', 5000);  -- a mistake in the number
+INSERT INTO rooms (building, room_no, seat_count) VALUES ('New', '102', 5000);
 ROLLBACK TO SAVEPOINT after_first;
 INSERT INTO rooms (building, room_no, seat_count) VALUES ('New', '103', 40);
 COMMIT;
 
 SELECT room_id, building, room_no, seat_count FROM rooms WHERE building = 'New' ORDER BY room_no;
 
--- ------------------------------------------------------------------
 -- Scenario 4. Two connections and one free seat
 -- Section 181 has capacity 1. Open two Query Tool tabs, A and B
--- ------------------------------------------------------------------
 -- A, step 1
 BEGIN;
 CALL sp_enroll_student(6, 181);
@@ -66,9 +56,7 @@ COMMIT;
 -- A, step 4: only one student is enrolled
 SELECT section_id, capacity, enrolled, free_seats FROM v_section_info WHERE section_id = 181;
 
--- ------------------------------------------------------------------
 -- Isolation levels. A reads twice, B adds a payment between the two reads
--- ------------------------------------------------------------------
 -- READ COMMITTED: the second read shows the new payment
 -- A, step 1
 BEGIN ISOLATION LEVEL READ COMMITTED;
@@ -91,8 +79,7 @@ SELECT COUNT(*) AS payments, SUM(amount) AS total FROM payments WHERE term_id = 
 -- A, step 4
 COMMIT;
 
--- SERIALIZABLE: at least one of the reserve sections 184 and 185 must stay open.
--- Both sessions see two open sections and each of them closes one.
+-- SERIALIZABLE
 -- A, step 1
 BEGIN ISOLATION LEVEL SERIALIZABLE;
 SELECT COUNT(*) AS open_sections FROM sections WHERE section_id IN (184, 185) AND status = 'open';

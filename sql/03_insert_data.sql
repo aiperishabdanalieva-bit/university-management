@@ -1,7 +1,4 @@
 -- 03. Synthetic data
--- All people, phones and payments are invented.
--- The function r() returns a number from 0 to 1 that depends only on the text key,
--- so the script always creates the same data.
 
 SET search_path = uni, public;
 
@@ -28,7 +25,6 @@ INSERT INTO departments (faculty_id, name, phone) VALUES
 (3, 'Finance', '0312-10-07'),          (4, 'Foreign Languages', '0312-10-08'),
 (4, 'History and Philosophy', NULL),   (5, 'Electrical Engineering', '0312-10-10');
 
--- 4 instructors in each department
 INSERT INTO instructors (department_id, full_name, email, position, salary, hired_on)
 SELECT d.department_id, n.name, 'instructor' || n.no || '@example.edu',
        (ARRAY['Professor', 'Associate Professor', 'Senior Lecturer', 'Lecturer'])[k.k],
@@ -45,7 +41,6 @@ JOIN unnest(ARRAY[
  WITH ORDINALITY AS n(name, no) ON n.no = (d.department_id - 1) * 4 + k.k
 ORDER BY n.no;
 
--- supervisors: lecturer -> associate professor -> head of department -> head of the first department of the faculty
 UPDATE instructors i SET supervisor_id = CASE (i.instructor_id - 1) % 4
         WHEN 0 THEN NULL WHEN 3 THEN i.instructor_id - 2 ELSE i.instructor_id - (i.instructor_id - 1) % 4 END;
 UPDATE instructors i SET supervisor_id = f.first_head
@@ -81,12 +76,10 @@ FROM unnest(ARRAY[
  WITH ORDINALITY AS n(title, no)
 ORDER BY n.no;
 
--- every next course of a department requires the previous one, plus several links between departments
 INSERT INTO prerequisites
 SELECT course_id, course_id - 1 FROM courses WHERE (course_id - 1) % 4 <> 0;
 INSERT INTO prerequisites VALUES (12, 1), (19, 9), (4, 1);
 
--- each program studies 4 departments in semesters 1-4 and 4 other departments in semesters 5-6
 INSERT INTO program_courses (program_id, course_id, semester_no, is_required)
 SELECT p.program_id, (s.dep - 1) * 4 + l.lvl,
        CASE WHEN s.pos <= 4 THEN l.lvl ELSE 4 + l.lvl END, s.pos NOT IN (4, 8)
@@ -149,7 +142,6 @@ DO $$
 DECLARE t integer;
 BEGIN
     FOR t IN 1..6 LOOP
-        -- who wants to take which course in this term
         CREATE TEMP TABLE demand ON COMMIT DROP AS
         SELECT st.student_id, pc.course_id
         FROM students st
@@ -157,23 +149,20 @@ BEGIN
         JOIN program_courses pc ON pc.program_id = g.program_id
              AND pc.semester_no = t - 2 * (g.start_year - 2024)
         WHERE pg_temp.r('skip' || st.student_id || '-' || pc.course_id) > 0.06
-          AND NOT (g.start_year = 2026 AND pg_temp.r('new' || st.student_id) < 0.07)       -- not registered yet
+          AND NOT (g.start_year = 2026 AND pg_temp.r('new' || st.student_id) < 0.07)
           AND (st.status = 'active' OR t <= 2 * (g.start_year - 2024) + 1 + floor(2 * pg_temp.r('stop' || st.student_id)))
           AND t < 6
         UNION
-        -- half of the failed students repeat the course one year later
         SELECT e.student_id, s.course_id
         FROM enrollments e JOIN sections s USING (section_id) JOIN students st USING (student_id)
         WHERE s.term_id = t - 2 AND e.grade < 50 AND st.status = 'active' AND t < 6
           AND pg_temp.r('again' || e.student_id || '-' || s.course_id) < 0.5
         UNION
-        -- early registration for Spring 2027
         SELECT st.student_id, pc.course_id
         FROM students st JOIN student_groups g USING (group_id)
         JOIN program_courses pc ON pc.program_id = g.program_id AND pc.semester_no = t - 2 * (g.start_year - 2024)
         WHERE t = 6 AND st.status = 'active' AND pg_temp.r('early' || st.student_id) < 0.35;
 
-        -- the prerequisites must be passed
         DELETE FROM demand d
         WHERE EXISTS (SELECT 1 FROM prerequisites p
                       WHERE p.course_id = d.course_id AND NOT EXISTS (
@@ -213,7 +202,6 @@ END $$;
 INSERT INTO sections (course_id, term_id, instructor_id, section_no, capacity)
 VALUES (3, 6, 2, 9, 1), (16, 5, 14, 9, 15), (28, 5, 27, 9, 15), (36, 6, 34, 9, 20), (40, 6, 38, 9, 20);
 
--- two classes a week. The room and the instructor are free at this time
 INSERT INTO schedule (section_id, room_id, weekday, pair_no)
 SELECT section_id, 1 + (n / 36 + tm) % 15, tm % 6 + 1, tm / 6 + 1
 FROM (SELECT s.section_id, x.n, (x.n * 7) % 36 AS tm

@@ -42,8 +42,7 @@ JOIN student_groups g ON g.group_id = st.group_id
 JOIN programs p ON p.program_id = g.program_id
 GROUP BY t.term_id, p.program_id;
 
--- View 4. Activity in every term. The tables are counted separately,
---         otherwise the JOIN would multiply the rows
+-- View 4. Activity in every term
 CREATE OR REPLACE VIEW v_term_activity AS
 SELECT t.term_id, t.name AS term, t.starts_on, t.ends_on,
        COALESCE(e.enrollments, 0) AS enrollments, COALESCE(e.students, 0) AS students,
@@ -63,19 +62,15 @@ JOIN student_groups g ON g.group_id = st.group_id
 JOIN programs p ON p.program_id = g.program_id
 WHERE st.status = 'active';
 
--- Check of view 1
+-- Checks
 SELECT section_id, term, code, instructor, status, capacity, enrolled, free_seats
 FROM v_section_info WHERE term = 'Spring 2027' ORDER BY section_id LIMIT 8;
 
--- Check of view 2
 SELECT * FROM v_department_statistics ORDER BY department_id;
 
--- Check of view 3
 SELECT term, program, students, charged, paid, debt
 FROM v_tuition_report WHERE term = 'Fall 2026' ORDER BY debt DESC;
 
--- Check of view 4
 SELECT * FROM v_term_activity ORDER BY term_id;
 
--- Check of view 5
 SELECT * FROM v_student_directory ORDER BY student_id LIMIT 8;

@@ -1,5 +1,4 @@
 -- 13. Tests
--- Every test executes a real command. The changes are cancelled, only the result is saved.
 DROP SCHEMA IF EXISTS testing CASCADE;
 CREATE SCHEMA testing;
 SET search_path = uni, public;
@@ -9,8 +8,6 @@ CREATE TABLE testing.results (
     actual text NOT NULL, status text NOT NULL
 );
 
--- p_code is the expected SQLSTATE: '00000' is success.
--- p_check is an optional query that must return true after the command.
 CREATE OR REPLACE PROCEDURE testing.run(p_no integer, p_operation text, p_expected text,
                                         p_command text, p_code text, p_check text DEFAULT 'SELECT true')
 LANGUAGE plpgsql AS $$
@@ -100,8 +97,6 @@ CALL testing.run(18, 'JOIN of seven tables', 'No rows are lost',
     $q$SELECT COUNT(*) = (SELECT COUNT(*) FROM enrollments) FROM enrollments e
        JOIN students st USING (student_id) JOIN student_groups g USING (group_id) JOIN programs p USING (program_id)
        JOIN sections s USING (section_id) JOIN courses c USING (course_id) JOIN terms t USING (term_id)$q$);
-
--- Tests 19 and 20 (backup and recovery) are added by backup/backup_and_restore.ps1
 
 CALL testing.run(21, 'Enrollment in a full section', 'Error P0001',
     $q$INSERT INTO enrollments (student_id, section_id) VALUES (2, 178)$q$, 'P0001');
